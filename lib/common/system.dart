@@ -6,8 +6,6 @@ import 'package:ffi/ffi.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/input.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
@@ -54,9 +52,10 @@ class System {
       }
       return false;
     } else if (Platform.isLinux) {
-      final result = await Process.run('stat', ['-c', '%U:%G %A', corePath]);
-      final output = result.stdout.trim();
-      if (output.startsWith('root:') && output.contains('rws')) {
+      final result = await Process.run('getcap', [corePath]);
+      final output = result.stdout.toString().trim();
+      // Check if cap_net_admin+eip capability is set
+      if (output.contains('cap_net_admin+eip')) {
         return true;
       }
       return false;
@@ -94,20 +93,33 @@ class System {
       }
       return AuthorizeCode.success;
     } else if (Platform.isLinux) {
-      final shell = Platform.environment['SHELL'] ?? 'bash';
-      final password = await globalState.showCommonDialog<String>(
-        child: InputDialog(
-          obscureText: true,
-          title: appLocalizations.pleaseInputAdminPassword,
-          value: '',
-        ),
+      // Script is always in the same directory as FlClashCore
+      // (uses Platform.resolvedExecutable to find actual location, not symlink)
+      final scriptPath = join(dirname(corePath), linuxSetcapScriptName);
+
+      if (!await File(scriptPath).exists()) {
+        commonPrint.log(
+          'Setup script not found at $scriptPath. Please reinstall FlClash.',
+          logLevel: LogLevel.error,
+        );
+        return AuthorizeCode.error;
+      }
+
+      // Use pkexec with custom action to invoke the helper script
+      // The action ID references our polkit policy file for auth_admin_keep behavior
+      final result = await Process.run(
+        'pkexec',
+        ['--action', 'com.follow.clash.setcap', scriptPath, corePath],
       );
-      final arguments = [
-        '-c',
-        'echo "$password" | sudo -S chown root:root "$corePath" && echo "$password" | sudo -S chmod +sx "$corePath"',
-      ];
-      final result = await Process.run(shell, arguments);
+
       if (result.exitCode != 0) {
+        final error = result.stderr.toString();
+        if (error.contains('polkit') || error.contains('PolicyKit')) {
+          commonPrint.log(
+            'Polkit is required. Please install polkit-1.',
+            logLevel: LogLevel.error,
+          );
+        }
         return AuthorizeCode.error;
       }
       return AuthorizeCode.success;

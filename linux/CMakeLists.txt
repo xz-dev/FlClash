@@ -122,6 +122,21 @@ set(CLASH_DIR "../libclash/linux")
 install(PROGRAMS "${CLASH_DIR}/FlClashCore" DESTINATION "${BUILD_BUNDLE_DIR}"
   COMPONENT Runtime)
 
+# Install helper script alongside FlClashCore (same directory)
+# This works for both local development and system installation
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/flclash-setcap.sh"
+  DESTINATION "${BUILD_BUNDLE_DIR}"
+  COMPONENT Runtime
+  PERMISSIONS OWNER_READ OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+
+# For system installation, install polkit policy to standard location
+if(NOT CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/com.flclash.pkexec.policy"
+    DESTINATION "/usr/share/polkit-1/actions/"
+    COMPONENT Runtime
+    PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
+endif()
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
