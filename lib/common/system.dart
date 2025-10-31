@@ -105,12 +105,18 @@ class System {
         return AuthorizeCode.error;
       }
 
-      // Use pkexec with custom action to invoke the helper script
-      // The action ID references our polkit policy file for auth_admin_keep behavior
-      final result = await Process.run(
+      // Try with custom action first (enables auth_admin_keep for session persistence)
+      // If it fails (e.g., policy not installed), fallback to default pkexec
+      var result = await Process.run(
         'pkexec',
         ['--action', 'com.follow.clash.setcap', scriptPath, corePath],
       );
+
+      // Fallback: if action not found, retry without --action flag
+      if (result.exitCode != 0 &&
+          result.stderr.toString().contains('No such action')) {
+        result = await Process.run('pkexec', [scriptPath, corePath]);
+      }
 
       if (result.exitCode != 0) {
         final error = result.stderr.toString();
