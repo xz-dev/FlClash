@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Follow</vendor>
+  <vendor_url>https://github.com/chen08209/FlClash</vendor_url>
+
+  <action id="com.follow.clash.authorize">
+    <description>Authorize FlClash for TUN mode</description>
+    <message>Authentication is required to enable TUN mode for FlClash</message>
+    <message xml:lang="zh_CN">启用 FlClash TUN 模式需要认证</message>
+    <icon_name>network-workgroup</icon_name>
+    <defaults>
+      <!-- Allow local active users to keep session after authentication -->
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <!-- No exec.path restriction to allow script in dynamic locations -->
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

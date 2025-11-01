@@ -6,8 +6,6 @@ import 'package:ffi/ffi.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/input.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
@@ -94,20 +92,37 @@ class System {
       }
       return AuthorizeCode.success;
     } else if (Platform.isLinux) {
-      final shell = Platform.environment['SHELL'] ?? 'bash';
-      final password = await globalState.showCommonDialog<String>(
-        child: InputDialog(
-          obscureText: true,
-          title: appLocalizations.pleaseInputAdminPassword,
-          value: '',
-        ),
-      );
-      final arguments = [
-        '-c',
-        'echo "$password" | sudo -S chown root:root "$corePath" && echo "$password" | sudo -S chmod +sx "$corePath"',
-      ];
-      final result = await Process.run(shell, arguments);
+      // Authorization script is in the same directory as FlClashCore
+      final scriptPath = join(dirname(corePath), 'flclash-authorize.sh');
+
+      if (!await File(scriptPath).exists()) {
+        commonPrint.log(
+          'Authorization script not found at $scriptPath. Please reinstall FlClash.',
+          logLevel: LogLevel.error,
+        );
+        return AuthorizeCode.error;
+      }
+
+      // Check if polkit policy file exists (for session persistence)
+      const policyPath = '/usr/share/polkit-1/actions/com.flclash.pkexec.policy';
+      final hasPolicyFile = await File(policyPath).exists();
+
+      // Use pkexec with custom action if policy exists, otherwise use default
+      // Custom action enables auth_admin_keep (session persistence ~5 minutes)
+      final args = hasPolicyFile
+          ? ['--action', 'com.follow.clash.authorize', scriptPath, corePath]
+          : [scriptPath, corePath];
+
+      final result = await Process.run('pkexec', args);
+
       if (result.exitCode != 0) {
+        final error = result.stderr.toString();
+        if (error.contains('polkit') || error.contains('PolicyKit')) {
+          commonPrint.log(
+            'Polkit is required. Please install polkit.',
+            logLevel: LogLevel.error,
+          );
+        }
         return AuthorizeCode.error;
       }
       return AuthorizeCode.success;

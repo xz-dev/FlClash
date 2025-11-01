@@ -122,6 +122,17 @@ set(CLASH_DIR "../libclash/linux")
 install(PROGRAMS "${CLASH_DIR}/FlClashCore" DESTINATION "${BUILD_BUNDLE_DIR}"
   COMPONENT Runtime)
 
+# Install authorization script alongside FlClashCore (same directory)
+# Use PROGRAMS to preserve executable permission
+install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/flclash-authorize.sh"
+  DESTINATION "${BUILD_BUNDLE_DIR}"
+  COMPONENT Runtime)
+
+# Install polkit policy file to bundle (package managers will install to system)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/com.flclash.pkexec.policy"
+  DESTINATION "${BUILD_BUNDLE_DIR}"
+  COMPONENT Runtime)
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
