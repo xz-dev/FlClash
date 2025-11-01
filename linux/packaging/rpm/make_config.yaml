@@ -21,3 +21,6 @@ generic_name: FlClash
 group: Applications/Internet
 
 startup_notify: true
+
+requires:
+  - polkit
